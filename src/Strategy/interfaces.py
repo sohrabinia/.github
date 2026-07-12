@@ -1,46 +1,58 @@
 """
-Interfaces and abstractions for the Strategy Intelligence Layer.
-Guides strategy signal formulation and regime-aware dynamic allocation.
+Strategy Intelligence Layer Foundation.
+Defines strategy configuration structures, evaluation summaries, and scoring indices,
+as well as registry and evaluation pipeline concepts.
 """
 
 from abc import ABC, abstractmethod
-from typing import List, Dict, Any
-from src.Core.domain import MarketRegime, ResearchReport, StrategyInsight, StrategySignal
-from src.Core.interfaces import IStrategyGenerator
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Dict, List
+from src.Core.domain import Asset, ResearchReport
+from src.Core.value_objects import Score
 
 
-class IRegimeClassifier(ABC):
-    """
-    Classifies the current state of a financial asset or macro market into standard MarketRegimes.
-    """
+@dataclass(frozen=True)
+class StrategyDefinition:
+    strategy_id: str
+    name: str
+    parameters: Dict[str, str]
+
+
+@dataclass(frozen=True)
+class StrategyScore:
+    score_id: str
+    alpha_score: Score
+    sharpe_score: Score
+    drawdown_score: Score
+
+
+@dataclass(frozen=True)
+class StrategyEvaluation:
+    evaluation_id: str
+    strategy_id: str
+    report_id: str
+    score: StrategyScore
+    is_qualified: bool
+    evaluated_at: datetime = field(default_factory=datetime.utcnow)
+
+
+class StrategyRegistry:
+    """Registry managing active strategy definitions."""
+
+    def __init__(self) -> None:
+        self._strategies: Dict[str, StrategyDefinition] = {}
+
+    def register_strategy(self, definition: StrategyDefinition) -> None:
+        self._strategies[definition.strategy_id] = definition
+
+    def get_strategy(self, strategy_id: str) -> StrategyDefinition:
+        return self._strategies.get(strategy_id)  # type: ignore
+
+
+class StrategyEvaluator(ABC):
+    """Evaluates strategy candidates against current research metrics."""
 
     @abstractmethod
-    def classify_regime(self, context: Dict[str, Any]) -> MarketRegime:
-        """Evaluate technical indicators, volatility, and order book dynamics to identify current regime."""
-        pass
-
-
-class IPortfolioOptimizer(ABC):
-    """
-    Solves optimization algorithms (e.g., Mean-Variance, Black-Litterman, Risk Parity)
-    to transform StrategySignals and risk expectations into optimal target portfolio weights.
-    """
-
-    @abstractmethod
-    def optimize_weights(
-        self, signals: List[StrategySignal], constraints: Dict[str, Any]
-    ) -> Dict[str, float]:
-        """Perform quantitative optimization to obtain target allocations (Symbol -> Weight)."""
-        pass
-
-
-class IMultiTimeframeStrategy(IStrategyGenerator, ABC):
-    """
-    A unified framework for strategies generating signals across multiple correlated horizons
-    (e.g., combining high-frequency alpha with low-frequency momentum).
-    """
-
-    @abstractmethod
-    def get_supported_timeframes(self) -> List[str]:
-        """Return the list of timeframes (e.g. ['5m', '1h', '1d']) monitored by this strategy."""
+    def evaluate_strategy(self, definition: StrategyDefinition, report: ResearchReport) -> StrategyEvaluation:
         pass

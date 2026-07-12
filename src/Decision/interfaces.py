@@ -1,70 +1,38 @@
 """
-Interfaces and abstractions for the Decision Intelligence Layer.
-Provides consensus arbitration, rebalancing decisions, and state validation.
+Decision Intelligence Layer Foundation.
+Takes dynamic input parameters (Market, Research, Strategy, Risk) and executes the
+decision engine flow to yield a signed DecisionResult.
 """
 
 from abc import ABC, abstractmethod
-from typing import List, Dict, Any, Optional
-from src.Core.domain import RiskAssessment, PortfolioDecision, Position, DecisionDirective
+from src.Core.domain import DecisionContext, DecisionResult
 
 
-class IDecisionStateMachine(ABC):
+class IDecisionEngine(ABC):
     """
-    Tracks and validates the platform's state transitions, ensuring that
-    decisions transition cleanly and prevent split-brain/out-of-sync executions.
-    """
-
-    @property
-    @abstractmethod
-    def current_state(self) -> str:
-        """Get the identifier of the current decision machine state."""
-        pass
-
-    @abstractmethod
-    def transition_to(self, target_state: str) -> None:
-        """Transition state machine, validating that the sequence is permissible."""
-        pass
-
-    @abstractmethod
-    def generate_signature(self) -> str:
-        """Create a cryptographic or string hash representation of the current system state."""
-        pass
-
-
-class IEmergencyCircuitBreaker(ABC):
-    """
-    Sub-system that intercepts execution requests and forces emergency halts,
-    immediate liquidations, or defensive modes in extreme systemic conditions.
-    """
-
-    @property
-    @abstractmethod
-    def is_tripped(self) -> bool:
-        """Check if the circuit breaker is currently active and blocking trades."""
-        pass
-
-    @abstractmethod
-    def trip_breaker(self, reason: str) -> None:
-        """Trigger emergency stop/defensive mode manually or via programmatic rule."""
-        pass
-
-    @abstractmethod
-    def reset_breaker(self) -> None:
-        """Manually clear circuit conditions and return system to normal operations."""
-        pass
-
-
-class IConsensusArbiter(ABC):
-    """
-    Coordinates multi-strategy proposals and risk assessments. Formulates precise
-    rebalance/liquidation directives.
+    Core Decision Engine contract. Resolves multiple input parameters and determines
+    the dynamic approved/rejected status for execution dispatch.
     """
 
     @abstractmethod
-    def formulate_directives(
-        self,
-        assessment: RiskAssessment,
-        current_positions: List[Position]
-    ) -> List[DecisionDirective]:
-        """Align risk-adjusted weights with current positions to generate direct execution tasks."""
+    def process_decision(self, context: DecisionContext) -> DecisionResult:
+        """
+        Evaluate context inputs and output the final DecisionResult.
+        """
         pass
+
+
+class DecisionEnginePlaceholder(IDecisionEngine):
+    """
+    Standard implementation of IDecisionEngine as a production-grade placeholder.
+    """
+
+    def process_decision(self, context: DecisionContext) -> DecisionResult:
+        """
+        Baseline placeholder returning DecisionResult.NoAction.
+        """
+        if not context or not hasattr(context, "risk_assessment") or not context.risk_assessment:
+            return DecisionResult.NoAction
+        if context.risk_assessment.risk_level == "Critical":
+            return DecisionResult.Rejected
+        return DecisionResult.NoAction

@@ -1,67 +1,48 @@
 """
-Interfaces and abstractions for the Risk Intelligence Layer.
-Enforces structural capital safety, drawdown ceilings, and exposure policies.
+Risk Intelligence Layer Foundation.
+Defines risk profiles, portfolio exposure tracking, and risk assessment outputs.
 """
 
 from abc import ABC, abstractmethod
-from typing import List, Dict, Any, Tuple
-from src.Core.domain import RiskAssessment, StrategyInsight, RiskConstraint, Position
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import List
+from src.Core.domain import Asset, RiskAssessment as CoreRiskAssessment
+from src.Core.value_objects import Score
 
 
-class IRiskPolicy(ABC):
-    """
-    A specific safety limit or constraint rule that must be evaluated
-    before any trading action is dispatched.
-    """
-
-    @property
-    @abstractmethod
-    def policy_name(self) -> str:
-        """Name of the risk constraint policy."""
-        pass
-
-    @abstractmethod
-    def evaluate(
-        self, target_weights: Dict[str, float], current_positions: List[Position]
-    ) -> RiskConstraint:
-        """Analyze proposed target allocations and return validation/violation metrics."""
-        pass
+@dataclass(frozen=True)
+class RiskProfile:
+    asset_id: str
+    max_drawdown_limit: float
+    volatility_limit: float
 
 
-class IVolatilityModel(ABC):
-    """
-    Calculates historical, implied, or predicted volatility and risk metrics (e.g. VaR, Expected Shortfall).
-    """
+@dataclass(frozen=True)
+class ExposureModel:
+    asset_id: str
+    current_exposure: float
+    leverage_multiple: float
 
-    @abstractmethod
-    def calculate_var(
-        self, positions: List[Position], confidence_level: float = 0.99
-    ) -> float:
-        """Calculate Value at Risk (VaR) for the current portfolio distribution."""
-        pass
+
+@dataclass(frozen=True)
+class PortfolioRisk:
+    aggregate_risk_score: Score
+    overall_drawdown: float
+    exposures: List[ExposureModel] = field(default_factory=list)
+
+
+class RiskAnalyzer(ABC):
+    """Analyzes historical volatility and metrics to output static RiskProfiles."""
 
     @abstractmethod
-    def calculate_expected_shortfall(
-        self, positions: List[Position], confidence_level: float = 0.99
-    ) -> float:
-        """Calculate the average loss in worst-case scenarios beyond the VaR threshold."""
+    def analyze_asset_risk(self, asset: Asset) -> RiskProfile:
         pass
 
 
-class IPowerArbiter(ABC):
-    """
-    Primary engine that combines multiple risk policies, performs dynamic sizing down,
-    and yields the comprehensive RiskAssessment block.
-    """
+class RiskEvaluator(ABC):
+    """Evaluates dynamic exposures against active limits to yield RiskAssessments."""
 
     @abstractmethod
-    def register_policy(self, policy: IRiskPolicy) -> None:
-        """Register an active risk limit constraint to the arbiter."""
-        pass
-
-    @abstractmethod
-    def evaluate_allocations(
-        self, strategy_insight: StrategyInsight, current_positions: List[Position]
-    ) -> RiskAssessment:
-        """Review strategy target weight allocations under active policies to yield approved/scaled configurations."""
+    def evaluate_risk(self, asset: Asset, profile: RiskProfile, portfolio: PortfolioRisk) -> CoreRiskAssessment:
         pass

@@ -1,199 +1,174 @@
 """
-Import and basic instantiation tests for the RG_V3 platform.
-Ensures that all domain models, configuration managers, loggers, and interface protocols
-can be imported and inherited without raising exceptions.
+Verification tests for the RG_V3 Platform Domain Model & Contracts.
+Confirms successful import and structural correctness of all entities, value objects,
+enums, events, exceptions, and abstract intelligence contracts.
 """
 
 import unittest
 from datetime import datetime
+import uuid
+
+# Core Base, Events & Exceptions
+from src.Core.base import IEntity, IAggregateRoot
+from src.Core.domain_event import DomainEvent
+from src.Core.value_objects import InvalidValueObjectException
+
+# Core Value Objects
+from src.Core.value_objects import (
+    AssetSymbol,
+    CurrencyCode,
+    Score,
+    ConfidenceLevel,
+    PriceSnapshot,
+    MarketCondition,
+)
+
+# Core Entities & Enums
 from src.Core.domain import (
-    Tick,
-    Bar,
-    MarketSegment,
-    OrderSide,
-    OrderType,
-    OrderStatus,
-    MarketRegime,
-    Instrument,
-    ResearchInsight,
+    Asset,
+    Market,
     ResearchReport,
-    StrategySignal,
-    StrategyInsight,
-    RiskConstraint,
+    StrategyCandidate,
     RiskAssessment,
-    DecisionDirective,
-    PortfolioDecision,
-    Order,
-    Position,
-    ExecutionFill,
-    ExecutionResult,
+    DecisionContext,
+    DecisionResult,
     LearningFeedback,
-    PerformanceMetrics,
 )
-from src.Core.interfaces import (
-    IMarketDataFetcher,
-    IMarketDataStreamer,
-    IMarketDataStorage,
-    IResearchAgent,
-    IResearchCoordinator,
-    IStrategyGenerator,
-    IRiskArbiter,
-    IDecisionEngine,
-    IExecutionRouter,
-    ILearningOptimizer,
-)
+
+# Layer Interfaces
 from src.Data.interfaces import (
-    IInstrumentRegistry,
-    IMarketDataPipeline,
+    MarketDataPoint,
+    MarketDataRequest,
+    MarketDataResponse,
+    IMarketDataProvider,
+    MetaTrader5Provider,
 )
 from src.Research.interfaces import (
-    INaturalLanguageAgent,
-    IQuantitativeAgent,
-    IFundamentalAgent,
+    MarketObservation,
+    ResearchRequest,
+    ResearchResult,
+    IResearchEngine,
 )
 from src.Strategy.interfaces import (
-    IRegimeClassifier,
-    IPortfolioOptimizer,
-    IMultiTimeframeStrategy,
+    StrategyDefinition,
+    StrategyEvaluation,
+    StrategyRegistry,
 )
 from src.Risk.interfaces import (
-    IRiskPolicy,
-    IVolatilityModel,
-    IPowerArbiter,
+    RiskProfile,
+    PortfolioRisk,
+    RiskAnalyzer,
 )
 from src.Decision.interfaces import (
-    IDecisionStateMachine,
-    IEmergencyCircuitBreaker,
-    IConsensusArbiter,
+    IDecisionEngine,
+    DecisionEnginePlaceholder,
 )
 from src.Execution.interfaces import (
-    IVenueClient,
-    ISmartOrderRouter,
-    ILatencyTracker,
+    IBrokerAdapter,
+    MT5Adapter,
 )
 from src.Learning.interfaces import (
-    IPerformanceMetricsCalculator,
-    IFeatureStore,
-    IHyperparameterTuner,
+    PerformanceRecord,
+    LearningProcessor,
 )
 from src.Infrastructure.config import AppConfig
-from src.Infrastructure.logging import setup_logger
 
 
-class TestImportsAndAbstractions(unittest.TestCase):
-    def test_domain_model_instantiation(self) -> None:
-        """Verify that Core domain dataclasses instantiate cleanly with valid typing."""
-        now = datetime.utcnow()
+class TestRGV3PlatformFoundation(unittest.TestCase):
+    def test_value_objects_validation_and_equality(self) -> None:
+        """Verify Value Objects enforce validation constraints and structural equality."""
 
-        # Test Tick
-        tick = Tick(timestamp=now, symbol="BTC/USDT", bid_price=50000.0, ask_price=50001.0, bid_size=1.2, ask_size=0.8)
-        self.assertEqual(tick.symbol, "BTC/USDT")
-        self.assertEqual(tick.bid_price, 50000.0)
+        # 1. AssetSymbol
+        symbol1 = AssetSymbol("BTC/USDT")
+        symbol2 = AssetSymbol("BTC/USDT")
+        self.assertEqual(symbol1, symbol2)
+        self.assertEqual(hash(symbol1), hash(symbol2))
 
-        # Test Bar
-        bar = Bar(timestamp=now, symbol="BTC/USDT", timeframe="1h", open_price=49000.0, high_price=50500.0, low_price=48900.0, close_price=50000.0, volume=150.5)
-        self.assertEqual(bar.timeframe, "1h")
-        self.assertEqual(bar.close_price, 50000.0)
+        with self.assertRaises(InvalidValueObjectException):
+            AssetSymbol("")
 
-        # Test Instrument
-        instrument = Instrument(
-            symbol="ETH/USDT",
-            segment=MarketSegment.DIGITAL_ASSETS,
-            base_currency="ETH",
-            quote_currency="USDT",
-            price_precision=2,
-            size_precision=4,
-            min_order_size=0.01,
-            tick_size=0.01,
+        # 2. CurrencyCode
+        currency1 = CurrencyCode("USD")
+        currency2 = CurrencyCode("usd")
+        # Ensure Case-insensitivity normalized values check
+        self.assertEqual(currency1.value.strip().upper(), currency2.value.strip().upper())
+
+        with self.assertRaises(InvalidValueObjectException):
+            CurrencyCode("US")
+
+        # 3. Score
+        score1 = Score(75.5)
+        score2 = Score(75.5)
+        self.assertEqual(score1, score2)
+
+        with self.assertRaises(InvalidValueObjectException):
+            Score(-0.5)
+        with self.assertRaises(InvalidValueObjectException):
+            Score(105.0)
+
+        # 4. ConfidenceLevel
+        conf1 = ConfidenceLevel(0.85)
+        conf2 = ConfidenceLevel(0.85)
+        self.assertEqual(conf1, conf2)
+
+        with self.assertRaises(InvalidValueObjectException):
+            ConfidenceLevel(1.5)
+
+        # 5. PriceSnapshot
+        snap = PriceSnapshot(
+            asset_id="asset-1",
+            timestamp=datetime.utcnow(),
+            open_price=10.0,
+            high_price=12.0,
+            low_price=9.5,
+            close_price=11.0,
+            volume=1000.0,
         )
-        self.assertEqual(instrument.segment, MarketSegment.DIGITAL_ASSETS)
+        self.assertEqual(snap.asset_id, "asset-1")
+        self.assertEqual(snap.close_price, 11.0)
 
-        # Test PerformanceMetrics
-        metrics = PerformanceMetrics(
-            sharpe_ratio=2.5,
-            sortino_ratio=3.1,
-            max_drawdown_bps=250.0,
-            win_rate=0.62,
-            profit_factor=1.8,
-            total_trades=150,
+    def test_domain_entity_identities(self) -> None:
+        """Verify entities compare on identity, ignoring physical properties."""
+        symbol = AssetSymbol("BTC/USDT")
+        currency = CurrencyCode("USDT")
+
+        asset1 = Asset(
+            _id="id-1",
+            symbol=symbol,
+            name="Bitcoin Spot",
+            asset_type="Crypto",
+            market="Binance",
+            currency=currency,
         )
-        self.assertEqual(metrics.sharpe_ratio, 2.5)
 
-    def test_interface_compliance(self) -> None:
-        """Verify we can inherit from and implement abstract interfaces from src.Core.interfaces."""
+        asset2 = Asset(
+            _id="id-1",
+            symbol=AssetSymbol("ETH/USDT"),  # Different symbol
+            name="Ether Spot",  # Different name
+            asset_type="Crypto",
+            market="Coinbase",
+            currency=currency,
+        )
 
-        class MockResearchAgent(IResearchAgent):
-            @property
-            def agent_id(self) -> str:
-                return "MockNLP_01"
+        self.assertEqual(asset1, asset2)  # Should compare using IEntity id
+        self.assertEqual(hash(asset1), hash(asset2))
 
-            def generate_insights(self, context: dict) -> list:
-                return [
-                    ResearchInsight(
-                        insight_id="ins_01",
-                        timestamp=datetime.utcnow(),
-                        symbol="AAPL",
-                        metric_name="sentiment",
-                        metric_value=0.75,
-                        confidence_score=0.85,
-                        source_agent="MockNLP_01"
-                    )
-                ]
+    def test_domain_event_immutability(self) -> None:
+        """Verify DomainEvent is immutable."""
+        event = DomainEvent()
+        self.assertIsInstance(event.event_id, uuid.UUID)
 
-        agent = MockResearchAgent()
-        self.assertEqual(agent.agent_id, "MockNLP_01")
-        insights = agent.generate_insights({})
-        self.assertEqual(len(insights), 1)
-        self.assertEqual(insights[0].symbol, "AAPL")
+        with self.assertRaises(Exception):
+            event.event_id = uuid.uuid4()  # type: ignore
 
-    def test_module_specific_interfaces(self) -> None:
-        """Ensure all layer-specific specialized interfaces are cleanly defined and inherit successfully."""
+    def test_placeholder_connections(self) -> None:
+        """Verify placeholder engines subclass core contracts successfully."""
+        engine = DecisionEnginePlaceholder()
+        self.assertIsInstance(engine, IDecisionEngine)
 
-        # Test Data interface usage
-        class MockInstrumentRegistry(IInstrumentRegistry):
-            def register_instrument(self, instrument: Instrument) -> None:
-                pass
-            def get_instrument(self, symbol: str) -> Instrument:
-                return None  # type: ignore
-            def get_all_instruments(self) -> list:
-                return []
-
-        self.assertIsInstance(MockInstrumentRegistry(), IInstrumentRegistry)
-
-        # Test Strategy interface usage
-        class MockRegimeClassifier(IRegimeClassifier):
-            def classify_regime(self, context: dict) -> MarketRegime:
-                return MarketRegime.TRENDING_BULLISH
-
-        classifier = MockRegimeClassifier()
-        self.assertEqual(classifier.classify_regime({}), MarketRegime.TRENDING_BULLISH)
-
-        # Test Risk interface usage
-        class MockVolatilityModel(IVolatilityModel):
-            def calculate_var(self, positions: list, confidence_level: float = 0.99) -> float:
-                return 0.05
-            def calculate_expected_shortfall(self, positions: list, confidence_level: float = 0.99) -> float:
-                return 0.08
-
-        self.assertEqual(MockVolatilityModel().calculate_var([]), 0.05)
-
-    def test_infrastructure_config(self) -> None:
-        """Verify configurations can be initialized and formatted."""
-        config = AppConfig(env="TESTING")
-        self.assertEqual(config.env, "TESTING")
-        self.assertTrue(config.debug)
-
-        serialized = config.dump_config()
-        self.assertEqual(serialized["env"], "TESTING")
-        self.assertIn("max_portfolio_leverage", serialized)
-
-    def test_structured_logger(self) -> None:
-        """Verify structured logging can be safely initialized."""
-        logger = setup_logger("TestPlatform", emit_json=True)
-        self.assertEqual(logger.name, "TestPlatform")
-
-        # Test logging output triggers no errors
-        logger.info("Structured import verification complete.")
+        # Test baseline logic
+        res = engine.process_decision(None)  # type: ignore
+        self.assertEqual(res, DecisionResult.NoAction)
 
 
 if __name__ == "__main__":

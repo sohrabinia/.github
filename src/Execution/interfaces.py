@@ -1,60 +1,64 @@
 """
-Interfaces and abstractions for the Trading Execution Layer.
-Supports venue connection, smart order routing (SOR), and order lifecycle management.
+Trading Execution Layer Foundation.
+Defines execution provider abstract contracts, order manager wrappers, and broker adapter specifications.
+Includes zero live execution dependencies or broker lock-in.
 """
 
 from abc import ABC, abstractmethod
-from typing import List, Dict, Any, Optional, Tuple
-from src.Core.domain import Order, ExecutionResult, DecisionDirective, PortfolioDecision
+from src.Core.domain import Asset
 
 
-class IVenueClient(ABC):
-    """
-    Adapter interfacing directly with external brokerages, exchanges, or liquidity pools (e.g. Binance, Interactive Brokers, Coinbase).
-    """
+class IBrokerAdapter(ABC):
+    """Abstraction interface connecting directly to broker networks."""
 
     @property
     @abstractmethod
-    def venue_id(self) -> str:
-        """Unique identifier of the execution venue."""
+    def broker_name(self) -> str:
         pass
 
     @abstractmethod
-    def submit_order(self, order: Order) -> ExecutionResult:
-        """Post a formatted order to the exchange and return immediate execution parameters."""
+    def submit_broker_order(self, order_id: str, asset: Asset, quantity: float) -> bool:
+        pass
+
+
+class IOrderManager(ABC):
+    """Manages order states, lifecycles, and audit logs."""
+
+    @abstractmethod
+    def create_order(self, asset: Asset, quantity: float) -> str:
         pass
 
     @abstractmethod
-    def cancel_order(self, order_id: str) -> bool:
-        """Request cancel execution for an active order on this venue."""
+    def track_order(self, order_id: str) -> str:
         pass
 
 
-class ISmartOrderRouter(ABC):
-    """
-    Determines venue routing based on available order book depth, liquidity fees,
-    bid-ask spreads, and latency targets. Splits large child orders across venues.
-    """
+class IExecutionProvider(ABC):
+    """Translates pipeline decisions into active trade executions."""
 
     @abstractmethod
-    def route_directive(
-        self, directive: DecisionDirective, active_venues: List[IVenueClient]
-    ) -> List[Tuple[IVenueClient, Order]]:
-        """Slice execution directives into orders and select optimal venues."""
+    def execute_directive(self, asset: Asset, action: str, quantity: float) -> bool:
         pass
 
 
-class ILatencyTracker(ABC):
-    """
-    Measures network round-trip latencies, order acceptance, and fill execution slippage to optimize smart routing.
-    """
+# Placeholder Adapters
+class MT5Adapter(IBrokerAdapter):
+    """MetaTrader5 placeholder adapter."""
 
-    @abstractmethod
-    def record_latency_ms(self, venue_id: str, action: str, latency_ms: float) -> None:
-        """Log latency for an API request/websocket receipt."""
-        pass
+    @property
+    def broker_name(self) -> str:
+        return "MetaTrader5_Mock_Broker"
 
-    @abstractmethod
-    def get_average_latency(self, venue_id: str) -> float:
-        """Query average latency statistics for a given venue."""
-        pass
+    def submit_broker_order(self, order_id: str, asset: Asset, quantity: float) -> bool:
+        return True
+
+
+class GenericBrokerAdapter(IBrokerAdapter):
+    """Generic placeholder broker adapter."""
+
+    @property
+    def broker_name(self) -> str:
+        return "Generic_Mock_Broker"
+
+    def submit_broker_order(self, order_id: str, asset: Asset, quantity: float) -> bool:
+        return True
